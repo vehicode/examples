@@ -1,0 +1,78 @@
+{
+  "info": {
+    "name": "VehiCode decode",
+    "description": "One decode POST followed by bounded polling. A POST may consume quota. Never export populated secrets or customer VINs. If polling times out, retain request_id and resume with GET /api/decode/{request_id}; do not repeat POST.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "protocolProfileBehavior": { "followRedirects": false },
+  "variable": [
+    { "key": "base_url", "value": "https://vehicode.eu" },
+    { "key": "api_key", "value": "" },
+    { "key": "vin", "value": "" },
+    { "key": "request_id", "value": "" },
+    { "key": "poll_count", "value": "0" },
+    { "key": "next_poll_at", "value": "0" },
+    { "key": "poll_deadline", "value": "0" }
+  ],
+  "item": [
+    {
+      "name": "Submit decode",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-api-key", "value": "{{api_key}}" },
+          { "key": "content-type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/decode",
+        "body": { "mode": "raw", "raw": "{\"vin\":\"{{vin}}\"}", "options": { "raw": { "language": "json" } } }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Decode request accepted', () => pm.response.to.have.status(200));",
+        "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+        "else {",
+        "  const body = pm.response.json();",
+        "  if (body.isFinal === true) pm.execution.setNextRequest(null);",
+        "  else if (body.status === 'enrichment_pending' && body.requestId) {",
+        "    const delay = Math.max(1, Number(pm.response.headers.get('Retry-After')) || 0, Number(body.retryAfterSeconds) || 0) * 1000;",
+        "    pm.collectionVariables.set('request_id', body.requestId);",
+        "    pm.collectionVariables.set('poll_count', '0');",
+        "    pm.collectionVariables.set('poll_deadline', String(Date.now() + 120000));",
+        "    pm.collectionVariables.set('next_poll_at', String(Date.now() + delay));",
+        "    if (Date.now() + delay < Number(pm.collectionVariables.get('poll_deadline'))) pm.execution.setNextRequest('Poll decode');",
+        "    else { pm.test('Polling deadline permits another request', () => { throw new Error('Resume with GET /api/decode/' + body.requestId); }); pm.execution.setNextRequest(null); }",
+        "  } else pm.execution.setNextRequest(null);",
+        "}"
+      ], "type": "text/javascript" } }]
+    },
+    {
+      "name": "Poll decode",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "x-api-key", "value": "{{api_key}}" }],
+        "url": "{{base_url}}/api/decode/{{request_id}}"
+      },
+      "event": [
+        { "listen": "prerequest", "script": { "exec": [
+          "const wait = Number(pm.collectionVariables.get('next_poll_at')) - Date.now();",
+          "if (wait > 0) setTimeout(() => {}, wait);"
+        ], "type": "text/javascript" } },
+        { "listen": "test", "script": { "exec": [
+        "pm.test('Poll accepted', () => pm.response.to.have.status(200));",
+        "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+        "else {",
+        "  const body = pm.response.json();",
+        "  const count = Number(pm.collectionVariables.get('poll_count') || 0) + 1;",
+        "  pm.collectionVariables.set('poll_count', String(count));",
+        "  if (body.isFinal === true) pm.execution.setNextRequest(null);",
+        "  else if (body.status === 'enrichment_pending' && count < 10) {",
+        "    const delay = Math.max(1, Number(pm.response.headers.get('Retry-After')) || 0, Number(body.retryAfterSeconds) || 0) * 1000;",
+        "    pm.collectionVariables.set('next_poll_at', String(Date.now() + delay));",
+        "    if (Date.now() + delay < Number(pm.collectionVariables.get('poll_deadline'))) pm.execution.setNextRequest('Poll decode');",
+        "    else { pm.test('Polling deadline permits another request', () => { throw new Error('Resume with GET /api/decode/' + body.requestId); }); pm.execution.setNextRequest(null); }",
+        "  } else { pm.test('Polling completed within ten attempts', () => { throw new Error('Resume with GET /api/decode/' + body.requestId); }); pm.execution.setNextRequest(null); }",
+        "}"
+      ], "type": "text/javascript" } }
+      ]
+    }
+  ]
+}

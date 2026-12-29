@@ -1,0 +1,1216 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VehiCode API",
+    "version": "1.2.0",
+    "description": "### Vehicle Decode API\n\nDecode a Vehicle Identification Number (VIN) into structured vehicle identification and available technical specifications.\n\nDepending on vehicle data availability, responses may include manufacturer, model, model year, engine specifications, fuel type, power, transmission, drivetrain, dimensions, weights, and other vehicle attributes.\n\nConfirmed specifications, estimates, and possible configurations are presented separately so applications can handle uncertainty appropriately.\n\nFree access provides basic vehicle information. Starter and Business plans provide access to extended technical specifications and vehicle data where available.\n\nResponse metadata includes usage and counts for technical fields and possible configurations included in the response. `premiumFieldsAvailable` retains its established meaning: premium values available for the VIN, including values not shown on the current plan.\n\nFor vehicle identification, a populated `manufacturer` field indicates that a manufacturer has been identified. Responses without this field should be treated as VIN parsing results rather than confirmed vehicle identification.\n\n### v1.2.0 compatibility notice\n\n`possibleConfigurations[].engineCode` may be the reserved string `UNKNOWN` when the engine code is unavailable for a supported partial alternative. `coverage: \"partial\"` marks a non-exhaustive set. This is an announced compatibility-affecting exception to the usual v1 Stable policy: integrations that validate engine-code values or reject new object keys must update. `UNKNOWN` is never a verified engine code in `specs`.\n\n### Data Sources\n\nWhere applicable, VehiCode uses vehicle type-approval data from the [Swiss Federal Roads Office (ASTRA/FEDRO) TAS open dataset](https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/4300-Datensaetze/). Responses using this data include an `X-Data-Attribution` header.\n\nSee the [API versioning and release policy](https://vehicode.eu/api-docs/versioning) for contract stability and future Beta channels."
+  },
+  "servers": [
+    {
+      "url": "https://vehicode.eu",
+      "description": "Production"
+    },
+    {
+      "url": "http://127.0.0.1:3100",
+      "description": "Local development"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    },
+    {
+      "BearerApiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Decode",
+      "description": "VIN decoding"
+    },
+    {
+      "name": "Feedback",
+      "description": "Decode correction reporting"
+    }
+  ],
+  "paths": {
+    "/api/decode": {
+      "post": {
+        "tags": [
+          "Decode"
+        ],
+        "summary": "Decode a VIN",
+        "description": "Returns available vehicle identification, technical data, and usage information. If manufacturer is absent, treat the result as VIN parsing rather than vehicle identification. Send an API key with x-api-key or Authorization: Bearer for subscriber access.",
+        "operationId": "decodeVin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecodeRequest"
+              },
+              "examples": {
+                "volkswagen": {
+                  "value": {
+                    "vin": "YOUR_AUTHORIZED_VIN"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decoded vehicle report",
+            "headers": {
+              "X-Vehicode-Auth": {
+                "description": "Authentication mode used for the request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "subscriber"
+                  ]
+                }
+              },
+              "X-Vehicode-Client": {
+                "description": "Subscriber workspace slug when an API key is used.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "Decode request ID when the request was stored for support/debugging.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Data-Attribution": {
+                "description": "Source attribution, when applicable to data included in the response.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Present only for enrichment_pending responses; matches retryAfterSeconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecodeResponse"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "status": "decoded",
+                      "requestId": "8e24ce52-cc7b-46f2-a42a-dfc77fd23f9d",
+                      "isFinal": true,
+                      "usageCharged": true,
+                      "report": {
+                        "vin": "YOUR_AUTHORIZED_VIN",
+                        "wmi": "WVW",
+                        "vds": "ZZZAUZ",
+                        "vis": "HP507470",
+                        "validFormat": true,
+                        "manufacturer": "Volkswagen",
+                        "model": "Golf",
+                        "bodyStyle": "Combi",
+                        "bodyStyleNormalized": "wagon",
+                        "modelYear": "2017",
+                        "vehicleType": "Passenger car",
+                        "region": "Europe",
+                        "specs": {
+                          "series": "Golf",
+                          "productionDate": "2016-11",
+                          "fuelType": "Gasoline",
+                          "transmission": "Automatic",
+                          "driveType": "FWD"
+                        },
+                        "technicalSpecs": {
+                          "lengthMm": 4284,
+                          "widthMm": 1789,
+                          "heightMm": 1491,
+                          "wheelbaseMm": 2636,
+                          "curbWeightKg": 1376
+                        }
+                      },
+                      "metadata": {
+                        "plan": "business",
+                        "upgradeAvailable": false,
+                        "premiumFieldsAvailable": 0
+                      },
+                      "upgrade": {
+                        "message": "Create a free account to continue decoding after the anonymous trial.",
+                        "accountUrl": "/account"
+                      },
+                      "usage": {
+                        "limit": 2500,
+                        "remaining": 2499,
+                        "resetAt": "2026-08-01T00:00:00.000Z"
+                      }
+                    }
+                  },
+                  "partial": {
+                    "value": {
+                      "status": "enrichment_pending",
+                      "requestId": "ddfdc2d7-cbb0-4e24-9b9b-afd109ba23c4",
+                      "isFinal": false,
+                      "vin": "YOUR_AUTHORIZED_VIN",
+                      "retryAfterSeconds": 15,
+                      "pollUrl": "/api/decode/ddfdc2d7-cbb0-4e24-9b9b-afd109ba23c4",
+                      "usageCharged": false,
+                      "report": {
+                        "vin": "YOUR_AUTHORIZED_VIN",
+                        "wmi": "WDF",
+                        "vds": "415603",
+                        "vis": "1U137515",
+                        "validFormat": true,
+                        "manufacturer": "Mercedes-Benz",
+                        "bodyStyleNormalized": "unknown",
+                        "region": "Europe"
+                      },
+                      "metadata": {
+                        "plan": "free",
+                        "upgradeAvailable": false,
+                        "premiumFieldsAvailable": 0
+                      },
+                      "usage": {
+                        "limit": 5,
+                        "remaining": 4,
+                        "resetAt": "2026-08-01T00:00:00.000Z"
+                      }
+                    }
+                  },
+                  "invalidVinFormat": {
+                    "value": {
+                      "requestId": "bc18112a-3264-4e1b-9dd2-dc59c3290bb5",
+                      "report": {
+                        "vin": "BADVIN",
+                        "wmi": "BAD",
+                        "vds": "",
+                        "vis": "",
+                        "validFormat": false,
+                        "bodyStyleNormalized": "unknown",
+                        "region": "Unknown"
+                      },
+                      "metadata": {
+                        "plan": "anonymous",
+                        "upgradeAvailable": false,
+                        "premiumFieldsAvailable": 0
+                      },
+                      "usage": {
+                        "limit": 3,
+                        "remaining": 2,
+                        "resetAt": "2026-08-25T00:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid VIN payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "invalidPayload": {
+                    "value": {
+                      "status": "invalid",
+                      "error": "Please provide a VIN to decode."
+                    }
+                  },
+                  "invalidVin": {
+                    "value": {
+                      "status": "invalid",
+                      "error": "VIN must be 17 characters and cannot contain I, O, or Q."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or inactive API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "invalidKey": {
+                    "value": {
+                      "error": "Invalid or inactive API key."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Plan or public usage limit reached",
+            "headers": {
+              "X-Vehicode-Auth": {
+                "description": "Authentication mode used for the request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "subscriber"
+                  ]
+                }
+              },
+              "X-Vehicode-Client": {
+                "description": "Subscriber workspace slug when an API key is used.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitErrorResponse"
+                },
+                "examples": {
+                  "subscriberLimit": {
+                    "value": {
+                      "error": "Monthly subscriber decode limit reached.",
+                      "limit": 5,
+                      "remaining": 0,
+                      "resetAt": "2026-08-01T00:00:00.000Z"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/decode/{requestId}": {
+      "get": {
+        "tags": [
+          "Decode"
+        ],
+        "summary": "Poll an asynchronous decode",
+        "description": "Returns the same logical decode request. Pending and repeated polls do not consume additional quota. Honor Retry-After until isFinal is true.",
+        "operationId": "pollDecodeVin",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current decode state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Data-Attribution": {
+                "description": "Source attribution, when applicable to data included in the response.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Present only while enrichment is pending.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecodeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request does not exist or is not owned by this API client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The completed billable result cannot be claimed because the plan limit is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/report-decode-issue": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Report an incorrect decode",
+        "description": "Stores a correction request for admin review. Subscriber API keys attach the report to the authenticated client.",
+        "operationId": "reportDecodeIssue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDecodeIssueRequest"
+              },
+              "examples": {
+                "correction": {
+                  "value": {
+                    "vin": "YOUR_AUTHORIZED_VIN",
+                    "expectedManufacturer": "Volkswagen",
+                    "expectedModel": "Golf",
+                    "expectedBodyStyle": "Combi",
+                    "expectedModelYear": "2017",
+                    "note": "Customer record confirms this is a Golf Variant."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Issue report saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDecodeIssueResponse"
+                },
+                "examples": {
+                  "saved": {
+                    "value": {
+                      "saved": true,
+                      "source": "subscriber-client"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required correction fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or inactive API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      },
+      "BearerApiKey": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "DecodeRequest": {
+        "type": "object",
+        "required": [
+          "vin"
+        ],
+        "properties": {
+          "vin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "YOUR_AUTHORIZED_VIN"
+          }
+        }
+      },
+      "DecodeResponse": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "isFinal",
+          "report",
+          "usage"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "decoded",
+              "partial",
+              "enrichment_pending"
+            ],
+            "description": "decoded responses contain usable billable vehicle identity. partial can mean usable partial data, or completed enrichment where exact model identity could not be resolved and usageCharged is false. enrichment_pending means the VIN is valid but enrichment is still running; retry after the returned delay. Model is returned only when it is one concrete commercial model."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Decode request ID when the request was stored for support/debugging."
+          },
+          "isFinal": {
+            "type": "boolean",
+            "description": "False only while the decode can still change through asynchronous enrichment."
+          },
+          "vin": {
+            "type": "string",
+            "description": "Normalized VIN, included on enrichment_pending responses for simple retry handling."
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "description": "Recommended delay before retrying an enrichment_pending VIN."
+          },
+          "pollUrl": {
+            "type": "string",
+            "description": "Relative URL used to poll the same logical decode request without creating a new decode."
+          },
+          "usageCharged": {
+            "type": "boolean",
+            "description": "Whether this response consumed monthly or public decode usage."
+          },
+          "report": {
+            "$ref": "#/components/schemas/PublicVehicleReport"
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/DecodeEnrichmentState"
+          },
+          "upgrade": {
+            "$ref": "#/components/schemas/PublicDecodeUpgradeHint"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageInfo"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/DecodeAccessMetadata"
+          }
+        }
+      },
+      "DecodeEnrichmentState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "failed",
+              "completed",
+              "unavailable"
+            ]
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "PublicVehicleReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vin": {
+            "type": "string"
+          },
+          "wmi": {
+            "type": "string"
+          },
+          "vds": {
+            "type": "string"
+          },
+          "vis": {
+            "type": "string"
+          },
+          "checkDigit": {
+            "type": "string"
+          },
+          "checkDigitValid": {
+            "type": "boolean",
+            "description": "Deterministic VIN check digit result when applicable. Present mainly for North American VINs; omitted when not applicable."
+          },
+          "yearCode": {
+            "type": "string"
+          },
+          "plantCode": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "validFormat": {
+            "type": "boolean"
+          },
+          "manufacturer": {
+            "type": "string",
+            "description": "Identified vehicle manufacturer. If absent, treat the response as VIN parsing rather than vehicle identification."
+          },
+          "model": {
+            "type": "string",
+            "description": "Vehicle model, when it can be identified."
+          },
+          "modelFamily": {
+            "type": "string",
+            "description": "Optional customer-facing model family or generation label when known, such as Golf VII family."
+          },
+          "generation": {
+            "type": "string"
+          },
+          "bodyStyle": {
+            "type": "string",
+            "description": "Human-readable body style, when available."
+          },
+          "bodyStyleNormalized": {
+            "$ref": "#/components/schemas/BodyStyleNormalized"
+          },
+          "modelYear": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9]{4}$",
+            "description": "One unambiguous four-digit model year, or null when the available year evidence is ambiguous."
+          },
+          "trim": {
+            "type": "string"
+          },
+          "vehicleType": {
+            "type": "string"
+          },
+          "plant": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "possibleBodyStyles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "specs": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Available vehicle specifications; individual fields may be absent.",
+            "properties": {
+              "series": {
+                "type": "string"
+              },
+              "developmentCode": {
+                "type": "string"
+              },
+              "typeCode": {
+                "type": "string"
+              },
+              "fullVds": {
+                "type": "string"
+              },
+              "modelFamilyCode": {
+                "type": "string"
+              },
+              "variantCode": {
+                "type": "string"
+              },
+              "productionDate": {
+                "type": "string"
+              },
+              "doors": {
+                "type": "number"
+              },
+              "seats": {
+                "type": "number"
+              },
+              "steeringPosition": {
+                "type": "string"
+              },
+              "engine": {
+                "type": "string"
+              },
+              "engineCode": {
+                "type": "string"
+              },
+              "engineFamily": {
+                "type": "string"
+              },
+              "manufacturerGroup": {
+                "type": "string"
+              },
+              "fuelType": {
+                "type": "string"
+              },
+              "transmission": {
+                "type": "string"
+              },
+              "transmissionType": {
+                "type": "string"
+              },
+              "transmissionSpeeds": {
+                "type": "number"
+              },
+              "driveType": {
+                "type": "string"
+              },
+              "powerKw": {
+                "type": "number"
+              },
+              "powerHp": {
+                "type": "number"
+              },
+              "torqueNm": {
+                "type": "number"
+              },
+              "cylinders": {
+                "type": "number"
+              },
+              "engineLayout": {
+                "type": "string"
+              },
+              "aspiration": {
+                "type": "string"
+              },
+              "injectionSystem": {
+                "type": "string"
+              },
+              "displacementCc": {
+                "type": "number"
+              },
+              "batteryCapacityKwh": {
+                "type": "number"
+              },
+              "electrificationType": {
+                "type": "string"
+              },
+              "emissionsStandard": {
+                "type": "string"
+              },
+              "market": {
+                "type": "string"
+              },
+              "plantCountry": {
+                "type": "string"
+              },
+              "plantCity": {
+                "type": "string"
+              }
+            }
+          },
+          "technicalSpecs": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Available dimensions and weights; values may apply to a model or variant rather than an exact vehicle build.",
+            "properties": {
+              "lengthMm": {
+                "type": "number"
+              },
+              "widthMm": {
+                "type": "number"
+              },
+              "widthWithMirrorsMm": {
+                "type": "number"
+              },
+              "heightMm": {
+                "type": "number"
+              },
+              "wheelbaseMm": {
+                "type": "number"
+              },
+              "frontTrackMm": {
+                "type": "number"
+              },
+              "rearTrackMm": {
+                "type": "number"
+              },
+              "curbWeightKg": {
+                "type": "number"
+              },
+              "curbWeightDinKg": {
+                "type": "number"
+              },
+              "grossWeightKg": {
+                "type": "number"
+              },
+              "payloadKg": {
+                "type": "number"
+              },
+              "groundClearanceMm": {
+                "type": "number"
+              },
+              "turningCircleM": {
+                "type": "number"
+              },
+              "cargoVolumeLiters": {
+                "type": "number"
+              },
+              "cargoVolumeMaxLiters": {
+                "type": "number"
+              },
+              "fuelTankLiters": {
+                "type": "number"
+              },
+              "maxBrakedTrailerWeightKg": {
+                "type": "number"
+              },
+              "maxUnbrakedTrailerWeightKg": {
+                "type": "number"
+              },
+              "dragCoefficient": {
+                "type": "number"
+              },
+              "topSpeedKmh": {
+                "type": "number"
+              },
+              "acceleration0100Seconds": {
+                "type": "number"
+              }
+            }
+          },
+          "estimatedSpecs": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Optional technical estimates or ranges. These are not confirmed specifications for the exact vehicle.",
+            "properties": {
+              "engineDescription": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "engineFamily": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "electrification": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "displacementCc": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "powerKw": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "torqueNm": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "transmissionType": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "gearCount": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "drivetrain": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "lengthMm": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "widthMm": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "heightMm": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "wheelbaseMm": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "curbMassKg": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "grossMassKg": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              },
+              "emissionsStandard": {
+                "$ref": "#/components/schemas/EstimatedSpecValue"
+              }
+            }
+          },
+          "possibleConfigurations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "Optional compatible configurations, not exact VIN identification. A partial list is not exhaustive. UNKNOWN is reserved for an unavailable engine code, never a verified engine identifier.",
+            "items": {
+              "$ref": "#/components/schemas/PossibleVehicleConfiguration"
+            }
+          }
+        }
+      },
+      "PossibleVehicleConfiguration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "engineCode"
+        ],
+        "properties": {
+          "engineCode": {
+            "type": "string",
+            "description": "Engine identifier, or reserved UNKNOWN when a supported partial alternative has no confirmed engine code."
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "partial"
+            ],
+            "description": "When present, the candidate set is not exhaustive."
+          },
+          "displacementCc": {
+            "type": "number"
+          },
+          "powerKw": {
+            "type": "number"
+          },
+          "fuelType": {
+            "type": "string"
+          },
+          "transmissionCode": {
+            "type": "string"
+          },
+          "transmissionType": {
+            "type": "string"
+          },
+          "drivetrain": {
+            "type": "string"
+          }
+        }
+      },
+      "EstimatedSpecValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "confidence"
+        ],
+        "description": "A technical value, range, or set of alternatives with a discrete confidence label. Confirmed specifications remain in specs or technicalSpecs.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "estimated",
+              "range",
+              "ambiguous"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          }
+        }
+      },
+      "BodyStyleNormalized": {
+        "type": "string",
+        "enum": [
+          "hatchback",
+          "sedan",
+          "wagon",
+          "liftback",
+          "coupe",
+          "cabrio",
+          "suv",
+          "mpv",
+          "van",
+          "pickup",
+          "campervan",
+          "caravan",
+          "motorcycle",
+          "bus",
+          "truck",
+          "other",
+          "unknown"
+        ],
+        "description": "Stable machine-readable body style category. unknown means no body style was determined. other means a known body style does not fit a supported canonical category."
+      },
+      "PublicDecodeUpgradeHint": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Returned only for public requests.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "accountUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "DecodeAccessMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "anonymous",
+              "free",
+              "starter",
+              "business",
+              "enterprise"
+            ]
+          },
+          "upgradeAvailable": {
+            "type": "boolean"
+          },
+          "premiumFieldsAvailable": {
+            "type": "integer",
+            "description": "Legacy count of premium values available for this VIN, including values not shown on the current plan."
+          },
+          "publishedSupplementalFields": {
+            "type": "integer",
+            "description": "Number of additional vehicle fields included in this response."
+          },
+          "verifiedTechnicalFields": {
+            "type": "integer",
+            "description": "Number of confirmed technical fields included in this response."
+          },
+          "estimatedTechnicalFields": {
+            "type": "integer",
+            "description": "Number of estimated technical fields included in this response."
+          },
+          "possibleConfigurationsCount": {
+            "type": "integer",
+            "description": "Number of possible configurations included in this response."
+          }
+        }
+      },
+      "UsageInfo": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "nullable": true
+          },
+          "remaining": {
+            "type": "integer",
+            "nullable": true
+          },
+          "resetAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly",
+              "test_campaign"
+            ],
+            "description": "Usage allowance consumed by this request. The legacy weekly scope identifies anonymous usage; its current window is 24 hours. Use resetAt for the actual reset. Test campaign usage remains separate from normal monthly quota."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "invalid",
+              "error"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "RateLimitErrorResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ErrorResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "nullable": true
+              },
+              "remaining": {
+                "type": "integer",
+                "nullable": true
+              },
+              "resetAt": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "weekly",
+                  "monthly",
+                  "test_campaign"
+                ],
+                "description": "Usage allowance consumed by this request. The legacy weekly scope identifies anonymous usage; its current window is 24 hours. Use resetAt for the actual reset. Test campaign usage remains separate from normal monthly quota."
+              }
+            }
+          }
+        ]
+      },
+      "ReportDecodeIssueRequest": {
+        "type": "object",
+        "required": [
+          "vin",
+          "expectedManufacturer",
+          "expectedModel",
+          "expectedBodyStyle",
+          "expectedModelYear",
+          "note"
+        ],
+        "properties": {
+          "vin": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "expectedManufacturer": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "expectedModel": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "expectedBodyStyle": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "expectedModelYear": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "actualReport": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "ReportDecodeIssueResponse": {
+        "type": "object",
+        "required": [
+          "saved",
+          "source"
+        ],
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

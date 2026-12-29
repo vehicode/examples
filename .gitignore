@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+go/decode
+csharp/bin/
+csharp/obj/
+java/target/
+node_modules/
